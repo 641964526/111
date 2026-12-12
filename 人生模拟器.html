@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人生模拟器 · 5000点版</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Microsoft YaHei", system-ui, sans-serif;
+    background: radial-gradient(circle at top, #24304a, #0d111c 70%);
+    color: #e8eefc;
+    display: flex;
+    justify-content: center;
+    padding: 24px 12px;
+  }
+  #app { width: 100%; max-width: 860px; }
+  h1 {
+    text-align: center;
+    margin: 0 0 18px;
+    font-size: 28px;
+    letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 0 18px rgba(90, 150, 255, .7);
+  }
+  h2 { font-size: 18px; margin: 18px 0 10px; color: #b9d2ff; }
+  .panel {
+    background: rgba(20, 28, 46, .92);
+    border: 1px solid rgba(100, 150, 255, .25);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button {
+    border: 1px solid rgba(120, 170, 255, .35);
+    background: linear-gradient(180deg, #27395e, #1b2742);
+    color: #e8eefc;
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: .18s;
+  }
+  button:hover { transform: translateY(-1px); border-color: #7fb0ff; }
+  button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  button.primary {
+    background: linear-gradient(180deg, #3b7cff, #2456c7);
+    border-color: #7fb0ff;
+    font-weight: bold;
+    width: 100%;
+    margin-top: 14px;
+    padding: 13px;
+    font-size: 16px;
+  }
+  .talents {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .talent {
+    border: 1px solid rgba(120, 170, 255, .25);
+    background: rgba(35, 48, 78, .65);
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    transition: .18s;
+  }
+  .talent:hover { border-color: #7fb0ff; }
+  .talent.selected {
+    border-color: #ffd76a;
+    background: rgba(90, 70, 20, .45);
+    box-shadow: 0 0 18px rgba(255, 215, 106, .25);
+  }
+  .talent .name { font-weight: bold; color: #ffd76a; margin-bottom: 6px; }
+  .talent .desc { font-size: 13px; color: #b9c7e6; line-height: 1.5; }
+  .attr-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 100px;
+    gap: 10px;
+    align-items: center;
+    margin: 9px 0;
+  }
+  .attr-row label { color: #cfe0ff; }
+  .attr-row input {
+    width: 100%;
+    background: #101827;
+    border: 1px solid rgba(120, 170, 255, .3);
+    color: #fff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .attr-hint { font-size: 12px; color: #8193b8; text-align: right; }
+  #pointsLeft { color: #7fffb2; font-size: 14px; margin-left: 8px; }
+  #pointsLeft.bad { color: #ff7f7f; }
+  .tip { color: #ffce6a; font-size: 13px; min-height: 20px; margin: 8px 0 0; }
+  #statusBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    background: rgba(10, 16, 28, .7);
+    border: 1px solid rgba(100, 150, 255, .2);
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  #statusBar b { color: #ffd76a; }
+  #logBox {
+    margin-top: 12px;
+    height: 420px;
+    overflow-y: auto;
+    background: rgba(8, 13, 24, .82);
+    border: 1px solid rgba(100, 150, 255, .18);
+    border-radius: 12px;
+    padding: 12px;
+    line-height: 1.8;
+    font-size: 14px;
+  }
+  .log-item { padding: 7px 0; border-bottom: 1px dashed rgba(120, 150, 210, .12); }
+  .log-age { color: #7fb0ff; font-weight: bold; margin-right: 8px; }
+  .log-death { color: #ff8f8f; font-weight: bold; }
+  #summary { line-height: 2; font-size: 15px; }
+  #summary b { color: #ffd76a; }
+  .rating {
+    display: inline-block;
+    font-size: 30px;
+    font-weight: bold;
+    color: #ffd76a;
+    text-shadow: 0 0 20px rgba(255, 215, 106, .45);
+    margin-left: 6px;
+  }
+  [hidden] { display: none !important; }
+  @media (max-width: 520px) {
+    .attr-row { grid-template-columns: 60px 1fr; }
+    .attr-hint { display: none; }
+    #logBox { height: 360px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>人生模拟器 · 5000点版</h1>
+
+  <!-- 设置阶段 -->
+  <div id="setup" class="panel">
+    <h2>一、抽取天赋（3选1）</h2>
+    <div class="row">
+      <button id="rollBtn">抽取天赋</button>
+    </div>
+    <div id="talentList" class="talents"></div>
+
+    <h2>二、分配属性 <span id="pointsLeft">剩余 5000 点</span></h2>
+    <div id="attrList"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="randomBtn">随机分配</button>
+      <button id="resetAttrBtn">重置属性</button>
+    </div>
+
+    <button id="startBtn" class="primary" disabled>开始人生</button>
+    <p id="tip" class="tip"></p>
+  </div>
+
+  <!-- 人生阶段 -->
+  <div id="lifePanel" class="panel" hidden>
+    <div id="statusBar"></div>
+    <div id="logBox"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="nextBtn">下一年</button>
+      <button id="autoBtn">自动播放</button>
+    </div>
+  </div>
+
+  <!-- 总结阶段 -->
+  <div id="endPanel" class="panel" hidden>
+    <h2>人生总结</h2>
+    <div id="summary"></div>
+    <button id="restartBtn" class="primary">重开人生</button>
+  </div>
+</div>
+
+<script>
+/* =====================
+   可调参数
+   ===================== */
+const TOTAL_POINTS = 5000;   // 总可分配点数
+const MAX_ATTR = 2000;       // 单项分配上限，天赋加成可突破
+
+/* =====================
+   属性定义
+   ===================== */
+const ATTR_DEFS = [
+  { key: 'look',  name: '颜值' },
+  { key: 'int',   name: '智力' },
+  { key: 'body',  name: '体质' },
+  { key: 'home',  name: '家境' },
+  { key: 'happy', name: '快乐' }
+];
+
+const ATTR_KEYS = ATTR_DEFS.map(d => d.key);
+
+/* =====================
+   天赋池
+   ===================== */
+const TALENT_POOL = [
+  { id:'beauty',  name:'天生丽质', desc:'颜值 +300', bonus:{ look:300 } },
+  { id:'genius',  name:'过目不忘', desc:'智力 +300', bonus:{ int:300 } },
+  { id:'strong',  name:'铁打体格', desc:'体质 +300，寿命 +10', bonus:{ body:300 }, lifespan:10 },
+  { id:'rich',    name:'小康之家', desc:'家境 +300', bonus:{ home:300 } },
+  { id:'sunny',   name:'乐天派',   desc:'快乐 +300', bonus:{ happy:300 } },
+  { id:'lucky',   name:'锦鲤附体', desc:'全属性 +100', bonus:{ look:100, int:100, body:100, home:100, happy:100 } },
+  { id:'late',    name:'大器晚成', desc:'智力 +150，60岁后每年快乐+2', bonus:{ int:150 }, special:'late' },
+  { id:'health',  name:'养生达人', desc:'体质 +150，寿命 +20', bonus:{ body:150 }, lifespan:20 },
+  { id:'social',  name:'社交达人', desc:'颜值 +150，家境 +150', bonus:{ look:150, home:150 } },
+  { id:'persist', name:'百折不挠', desc:'快乐 +150，体质 +150', bonus:{ happy:150, body:150 } },
+  { id:'smart',   name:'小机灵鬼', desc:'智力 +100，快乐 +100', bonus:{ int:100, happy:100 } },
+  { id:'warm',    name:'温暖家庭', desc:'家境 +100，快乐 +150', bonus:{ home:100, happy:150 } }
+];
+
+/* =====================
+   事件池
+   ===================== */
+const EVENTS = [
+  // 童年
+  { min:1, max:12, w:10, text:'你学会了骑自行车，摔了几次但很开心。', effect:a=>{ a.body+=15; a.happy+=10; return '体质+15，快乐+10'; } },
+  { min:3, max:12, w:10, text:'你在幼儿园交到了好朋友。', effect:a=>{ a.happy+=15; return '快乐+15'; } },
+  { min:5, max:14, w:12, text:'你考试取得了好成绩，被老师表扬。', effect:a=>{ a.int+=20; a.happy+=10; return '智力+20，快乐+10'; } },
+  { min:6, max:15, w:8,  text:'你沉迷动画片，作业没写完。', effect:a=>{ a.int-=10; a.happy+=10; return '智力-10，快乐+10'; } },
+  { min:8, max:18, w:10, text:'你参加校运会，跑出了好成绩。', effect:a=>{ a.body+=20; a.happy+=10; return '体质+20，快乐+10'; } },
+  { min:10, max:18, w:8, text:'你悄悄喜欢上同班同学。', effect:a=>{ a.happy+=20; a.int-=5; return '快乐+20，智力-5'; } },
+  { min:7, max:16, w:7,  text:'你报名参加绘画比赛，获得了奖项。', effect:a=>{ a.look+=15; a.happy+=15; return '颜值+15，快乐+15'; } },
+
+  // 青年
+  { min:16, max:25, w:12, text:'你熬夜备考，顺利通过考试。', effect:a=>{ a.int+=30; a.body-=10; return '智力+30，体质-10'; } },
+  { min:16, max:30, w:10, text:'你开始健身，身材越来越好。', effect:a=>{ a.body+=25; a.look+=15; return '体质+25，颜值+15'; } },
+  { min:18, max:35, w:12, text:'你找到了一份工作，开始独立生活。', effect:a=>{ a.home+=50; a.happy+=10; return '家境+50，快乐+10'; } },
+  { min:20, max:40, w:10, text:'你加班到深夜，项目成功上线。', effect:a=>{ a.home+=80; a.body-=20; return '家境+80，体质-20'; } },
+  { min:22, max:45, w:8,  text:'你遇到心仪的人，开始恋爱。', effect:a=>{ a.happy+=30; return '快乐+30'; } },
+  { min:24, max:50, w:7,  text:'你结婚了，婚礼很热闹。', effect:a=>{ a.happy+=40; a.home-=100; return '快乐+40，家境-100'; } },
+  { min:26, max:55, w:6,  text:'你有了孩子，家庭更热闹了。', effect:a=>{ a.happy+=30; a.home-=80; a.body-=10; return '快乐+30，家境-80，体质-10'; } },
+  { min:25, max:55, w:8,  text:'你尝试创业，经历了不少波折。', cond:a=>a.home>500, effect:a=>{ a.home+=200; a.happy+=20; return '家境+200，快乐+20'; } },
+  { min:25, max:55, w:8,  text:'你被公司裁员，重新找工作。', effect:a=>{ a.home-=80; a.happy-=20; return '家境-80，快乐-20'; } },
+  { min:28, max:50, w:6,  text:'你利用业余时间学习新技能。', effect:a=>{ a.int+=25; a.home+=30; return '智力+25，家境+30'; } },
+
+  // 中年
+  { min:35, max:65, w:10, text:'你升职加薪，事业更进一步。', effect:a=>{ a.home+=150; a.happy+=20; return '家境+150，快乐+20'; } },
+  { min:40, max:70, w:10, text:'你开始注重养生，规律作息。', effect:a=>{ a.body+=20; a.happy+=10; return '体质+20，快乐+10'; } },
+  { min:45, max:80, w:8,  text:'你投资小有收获。', cond:a=>a.home>300, effect:a=>{ a.home+=120; a.happy+=15; return '家境+120，快乐+15'; } },
+  { min:50, max:90, w:10, text:'你参加社区活动，认识了很多朋友。', effect:a=>{ a.happy+=20; return '快乐+20'; } },
+  { min:55, max:100,w:8,  text:'你生病住院，花了不少钱。', effect:a=>{ a.body-=30; a.home-=80; a.happy-=10; return '体质-30，家境-80，快乐-10'; } },
+
+  // 老年
+  { min:60, max:120, w:10, text:'你含饴弄孙，享受天伦之乐。', effect:a=>{ a.happy+=30; return '快乐+30'; } },
+  { min:65, max:130, w:8,  text:'你每天散步、打太极，身体硬朗。', effect:a=>{ a.body+=15; a.happy+=10; return '体质+15，快乐+10'; } },
+  { min:70, max:140, w:7,  text:'你整理旧物，回忆起许多往事。', effect:a=>{ a.happy+=15; return '快乐+15'; } },
+
+  // 通用
+  { min:5, max:140, w:4, text:'你买彩票中了小奖。', effect:a=>{ a.home+=100; a.happy+=20; return '家境+100，快乐+20'; } },
+  { min:8, max:140, w:3, text:'你遭遇意外，受了点伤。', effect:a=>{ a.body-=40; a.happy-=10; return '体质-40，快乐-10'; } },
+  { min:1, max:140, w:5, text:'平淡的一年，没什么特别的事。', effect:a=>{ a.happy+=2; return '快乐+2'; } }
+];
+
+/* =====================
+   状态
+   ===================== */
+let attrs = { look:0, int:0, body:0, home:0, happy:0 };
+let talentsDrawn = [];
+let selectedTalent = null;
+let game = null;
+let autoTimer = null;
+
+/* =====================
+   工具
+   ===================== */
+const $ = id => document.getElementById(id);
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function sumAttrs(obj) {
+  return ATTR_KEYS.reduce((s, k) => s + (obj[k] || 0), 0);
+}
+
+function clampAttrs() {
+  if (!game) return;
+  ATTR_KEYS.forEach(k => {
+    if (game.attrs[k] < 0) game.attrs[k] = 0;
+    if (game.attrs[k] > 99999) game.attrs[k] = 99999;
+  });
+}
+
+/* =====================
+   属性输入
+   ===================== */
+function buildAttrInputs() {
+  $('attrList').innerHTML = ATTR_DEFS.map(d => `
+    <div class="attr-row">
+      <label for="attr-${d.key}">${d.name}</label>
+      <input type="number" id="attr-${d.key}" min="0" max="${MAX_ATTR}" step="10" value="0">
+      <span class="attr-hint">0 ~ ${MAX_ATTR}</span>
+    </div>
+  `).join('');
+
+  ATTR_DEFS.forEach(d => {
+    $(`attr-${d.key}`).addEventListener('input', e => {
+      setAttr(d.key, e.target.value);
+    });
+  });
+}
+
+function setAttr(key, rawValue) {
+  let v = parseInt(rawValue, 10);
+  if (isNaN(v)) v = 0;
+
+  const otherSum = ATTR_KEYS
+    .filter(k => k !== key)
+    .reduce((s, k) => s + attrs[k], 0);
+
+  const maxAllowed = Math.max(0, Math.min(MAX_ATTR, TOTAL_POINTS - otherSum));
+  v = Math.max(0, Math.min(maxAllowed, v));
+  attrs[key] = v;
+  renderAttrs();
+}
+
+function renderAttrs() {
+  ATTR_DEFS.forEach(d => {
+    const el = $(`attr-${d.key}`);
+    if (el) el.value = attrs[d.key];
+  });
+
+  const used = sumAttrs(attrs);
+  const left = TOTAL_POINTS - used;
+  const leftEl = $('pointsLeft');
+  leftEl.textContent = `剩余 ${left} 点`;
+  leftEl.classList.toggle('bad', left < 0);
+
+  const needTalent = !selectedTalent;
+  const needPoints = left !== 0;
+
+  $('startBtn').disabled = needTalent || needPoints;
+
+  if (needTalent && needPoints) {
+    $('tip').textContent = '请先抽取并选择天赋，再把 5000 点分配完。';
+  } else if (needTalent) {
+    $('tip').textContent = '请先抽取并选择天赋。';
+  } else if (needPoints) {
+    $('tip').textContent = `还需要分配 ${left} 点。`;
+  } else {
+    $('tip').textContent = '准备就绪，开始你的人生吧。';
+  }
+}
+
+function randomAllocate() {
+  ATTR_KEYS.forEach(k => attrs[k] = 0);
+  let left = TOTAL_POINTS;
+
+  while (left > 0) {
+    const key = ATTR_KEYS[randInt(0, ATTR_KEYS.length - 1)];
+    if (attrs[key] < MAX_ATTR) {
+      attrs[key]++;
+      left--;
+    }
+  }
+  renderAttrs();
+}
+
+function resetAttrs() {
+  ATTR_KEYS.forEach(k => attrs[k] = 0);
+  renderAttrs();
+}
+
+/* =====================
+   天赋
+   ===================== */
+function rollTalents() {
+  talentsDrawn = shuffle(TALENT_POOL).slice(0, 3);
+  selectedTalent = null;
+  renderTalents();
+  renderAttrs();
+}
+
+function selectTalent(id) {
+  selectedTalent = talentsDrawn.find(t => t.id === id) || null;
+  renderTalents();
+  renderAttrs();
+}
+
+function renderTalents() {
+  const box = $('talentList');
+  if (!talentsDrawn.length) {
+    box.innerHTML = '<div class="desc" style="color:#8193b8;font-size:13px">点击“抽取天赋”获得 3 个天赋。</div>';
+    return;
+  }
+
+  box.innerHTML = talentsDrawn.map(t => `
+    <div class="talent ${selectedTalent && selectedTalent.id === t.id ? 'selected' : ''}"
+         onclick="selectTalent('${t.id}')">
+      <div class="name">${t.name}</div>
+      <div class="desc">${t.desc}</div>
+    </div>
+  `).join('');
+}
+
+window.selectTalent = selectTalent;
+
+/* =====================
+   开始人生
+   ===================== */
+function startLife() {
+  if (!selectedTalent) return;
+  if (sumAttrs(attrs) !== TOTAL_POINTS) return;
+
+  const finalAttrs = { ...attrs };
+  const t = selectedTalent;
+
+  if (t.bonus) {
+    Object.keys(t.bonus).forEach(k => {
+      finalAttrs[k] = (finalAttrs[k] || 0) + t.bonus[k];
+    });
+  }
+
+  const baseLifespan = 55 + Math.floor(finalAttrs.body / 25) + randInt(-8, 15);
+  const lifespan = Math.max(35, baseLifespan + (t.lifespan || 0));
+
+  game = {
+    age: 0,
+    alive: true,
+    lifespan,
+    attrs: finalAttrs,
+    logs: [],
+    talent: t,
+    special: t.special || null
+  };
+
+  const home = finalAttrs.home;
+  let familyDesc = '贫寒家庭';
+  if (home > 1500) familyDesc = '富贵人家';
+  else if (home > 800) familyDesc = '小康家庭';
+  else if (home > 300) familyDesc = '普通家庭';
+
+  addLog(0, `你出生在${familyDesc}。天赋【${t.name}】：${t.desc}。`);
+
+  $('setup').hidden = true;
+  $('lifePanel').hidden = false;
+  $('endPanel').hidden = true;
+  $('nextBtn').disabled = false;
+  $('autoBtn').textContent = '自动播放';
+
+  renderStatus();
+  renderLog();
+}
+
+function addLog(age, text) {
+  if (!game) return;
+  game.logs.push({ age, text });
+}
+
+function renderStatus() {
+  if (!game) return;
+  const a = game.attrs;
+  $('statusBar').innerHTML = `
+    <span>年龄：<b>${game.age}</b> 岁</span>
+    <span>预期寿命：<b>${game.lifespan}</b> 岁</span>
+    <span>颜值：<b>${a.look}</b></span>
+    <span>智力：<b>${a.int}</b></span>
+    <span>体质：<b>${a.body}</b></span>
+    <span>家境：<b>${a.home}</b></span>
+    <span>快乐：<b>${a.happy}</b></span>
+  `;
+}
+
+function renderLog() {
+  if (!game) return;
+  const box = $('logBox');
+  box.innerHTML = game.logs.map(item => `
+    <div class="log-item">
+      <span class="log-age">${item.age}岁</span>
+      <span>${item.text}</span>
+    </div>
+  `).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+/* =====================
+   事件
+   ===================== */
+function pickEvent(age, attrsNow) {
+  const list = EVENTS.filter(ev => {
+    if (age < ev.min || age > ev.max) return false;
+    if (ev.cond && !ev.cond(attrsNow)) return false;
+    return true;
+  });
+
+  if (!list.length) {
+    return {
+      text: '你安静地度过了一年。',
+      effect: a => { a.happy += 1; return '快乐+1'; }
+    };
+  }
+
+  const totalW = list.reduce((s, ev) => s + (ev.w || 1), 0);
+  let r = Math.random() * totalW;
+
+  for (const ev of list) {
+    r -= (ev.w || 1);
+    if (r <= 0) return ev;
+  }
+  return list[list.length - 1];
+}
+
+/* =====================
+   下一年
+   ===================== */
+function nextYear() {
+  if (!game || !game.alive) return;
+
+  game.age++;
+
+  if (game.age > game.lifespan) {
+    die('寿终正寝');
+    return;
+  }
+
+  let specialText = '';
+  if (game.special === 'late' && game.age > 60) {
+    game.attrs.happy += 2;
+    specialText = '（大器晚成：快乐+2）';
+  }
+
+  const ev = pickEvent(game.age, game.attrs);
+  const text = typeof ev.text === 'function' ? ev.text(game.attrs) : ev.text;
+  const delta = ev.effect ? ev.effect(game.attrs) : '';
+
+  clampAttrs();
+
+  addLog(game.age, `${text}${delta ? '（' + delta + '）' : ''}${specialText}`);
+  renderStatus();
+  renderLog();
+
+  if (game.attrs.body <= 0) {
+    die('身体衰竭');
+    return;
+  }
+
+  if (game.age >= game.lifespan) {
+    die('寿终正寝');
+  }
+}
+
+/* =====================
+   死亡与总结
+   ===================== */
+function die(reason) {
+  if (!game) return;
+  game.alive = false;
+  stopAuto();
+
+  addLog(game.age, `你离开了人世（${reason}）。`);
+  renderLog();
+  renderStatus();
+
+  $('nextBtn').disabled = true;
+  $('lifePanel').hidden = true;
+  $('endPanel').hidden = false;
+
+  renderSummary(reason);
+}
+
+function renderSummary(reason) {
+  const a = game.attrs;
+  const totalAttr = sumAttrs(a);
+  const score = Math.round(game.age * 2 + totalAttr / 20 + a.happy / 10);
+
+  let rating = 'D';
+  if (score >= 850) rating = 'S';
+  else if (score >= 700) rating = 'A';
+  else if (score >= 550) rating = 'B';
+  else if (score >= 400) rating = 'C';
+
+  let comment = '平凡也是一种幸福。';
+  if (rating === 'S') comment = '传奇的一生，后世仍会记得你的名字。';
+  else if (rating === 'A') comment = '精彩丰盛的一生，令人羡慕。';
+  else if (rating === 'B') comment = '有起有落，总体不错。';
+  else if (rating === 'C') comment = '普通人的一生，也有自己的光。';
+
+  $('summary').innerHTML = `
+    <p>享年：<b>${game.age}</b> 岁</p>
+    <p>死因：<b>${reason}</b></p>
+    <p>天赋：<b>${game.talent.name}</b>（${game.talent.desc}）</p>
+    <p>最终属性：颜值 <b>${a.look}</b>　智力 <b>${a.int}</b>　体质 <b>${a.body}</b>　家境 <b>${a.home}</b>　快乐 <b>${a.happy}</b></p>
+    <p>人生评分：<b>${score}</b><span class="rating">${rating}</span></p>
+    <p>${comment}</p>
+  `;
+}
+
+/* =====================
+   自动播放
+   ===================== */
+function stopAuto() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+  }
+  $('autoBtn').textContent = '自动播放';
+}
+
+function toggleAuto() {
+  if (autoTimer) {
+    stopAuto();
+    return;
+  }
+
+  $('autoBtn').textContent = '停止自动';
+  autoTimer = setInterval(() => {
+    if (game && game.alive) {
+      nextYear();
+    } else {
+      stopAuto();
+    }
+  }, 650);
+}
+
+/* =====================
+   重开
+   ===================== */
+function restart() {
+  stopAuto();
+  game = null;
+  attrs = { look:0, int:0, body:0, home:0, happy:0 };
+  talentsDrawn = [];
+  selectedTalent = null;
+
+  $('setup').hidden = false;
+  $('lifePanel').hidden = true;
+  $('endPanel').hidden = true;
+  $('nextBtn').disabled = false;
+
+  renderTalents();
+  renderAttrs();
+  $('logBox').innerHTML = '';
+  $('summary').innerHTML = '';
+  $('autoBtn').textContent = '自动播放';
+}
+
+/* =====================
+   初始化
+   ===================== */
+function init() {
+  buildAttrInputs();
+  renderTalents();
+  renderAttrs();
+
+  $('rollBtn').addEventListener('click', rollTalents);
+  $('randomBtn').addEventListener('click', randomAllocate);
+  $('resetAttrBtn').addEventListener('click', resetAttrs);
+  $('startBtn').addEventListener('click', startLife);
+  $('nextBtn').addEventListener('click', nextYear);
+  $('autoBtn').addEventListener('click', toggleAuto);
+  $('restartBtn').addEventListener('click', restart);
+}
+
+init();
+</script>
+</body>
+</html>
